@@ -136,7 +136,7 @@ test("mood changes weighted probability using personal tags with truthful reason
     service.select("warm");
     assert.match(
       service.state().selection!.reasons.join(" "),
-      /Jouw sfeerlabel/,
+      /door jouw sfeerlabel/,
     );
     service.select("energie", true, "demo-2");
     assert.doesNotMatch(

@@ -12,7 +12,11 @@ import type {
   SideTimerState,
 } from "../shared/types.ts";
 import { WorkQueue } from "./queue.ts";
-import { DEFAULT_PREFERENCES, selectionFactors } from "../shared/selection.ts";
+import {
+  DEFAULT_PREFERENCES,
+  MOOD_LABELS,
+  selectionFactors,
+} from "../shared/selection.ts";
 import {
   addMissingMoodDefaults,
   MOOD_DEFAULTS_VERSION,
@@ -326,6 +330,13 @@ export class Service {
         useGenreMoods,
       });
     if (!recordId) eligible = eligible.filter((r) => !factors(r).blocked);
+    // A chosen mood narrows the pool; without any match everything stays in.
+    let moodFallback = false;
+    if (!recordId && mood !== "alles") {
+      const matching = eligible.filter((r) => factors(r).matchesMood);
+      if (matching.length) eligible = matching;
+      else moodFallback = eligible.length > 0;
+    }
     if (recordId) eligible = eligible.filter((r) => r.id === recordId);
     if (!eligible.length)
       throw new AppError(
@@ -389,6 +400,10 @@ export class Service {
     else if (!recordId && chosen.days !== null)
       reasons.push(
         `Laatste geregistreerde sessie ${Math.floor(chosen.days)} dagen geleden; dit bepaalt het geschiedenisgewicht.`,
+      );
+    if (moodFallback)
+      reasons.push(
+        `Geen beschikbare plaat past bij ‘${MOOD_LABELS[mood]}’, daarom uit je hele collectie gekozen.`,
       );
     if (!recordId) reasons.push(...chosen.personal.reasons);
     if (chosen.occasion)

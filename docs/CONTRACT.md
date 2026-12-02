@@ -33,6 +33,13 @@ Main scope phases 0/1 fully working, simple tags/weather/display if feasible. No
 - Wiki metadata stored locally with own30day refresh; Wikipedia excerpt plain text, cap600chars and link to article/history/license. No external web text as instructions.
 
 
+## Mijmerend, mood filter and snow — 2 December 2026
+- Mood adds `weemoed` (label Mijmerend). Mood defaults version 3 adds it to the Blues genre and about 40 styles; upgrades only change rules still equal to their version 2 default.
+- `weatherMoods` gains optional `snow`. Precipitation at or below 1 °C counts as snow instead of rain (estimate; stations have no snow sensor). Defaults: rain → weemoed+rust, snow → rust+warm, cold → warm+weemoed, warm → energie+avontuur. Upgrades fill weather only when rain/cold/warm were all empty, and add snow where missing.
+- A matching weather mood weighs 1.6× (was 1.25×).
+- Without own tags, a record has a mood when at least half of its matched style rules (or genre rules, when no style matches) carry it. Version 3 also sets Pop Rock, Classic Rock and Synth-pop to `nostalgie` only.
+- POST /api/select with a mood other than `alles` draws only from matching records (tags, then style, then genre). If none match, it draws from all eligible records and adds a reason saying so.
+
 ## Personal preferences and paced enrichment — 29 October 2026
 - Mood adds `nostalgie`. Seasons: lente/zomer/herfst/winter/kerst. PATCH record accepts `seasons: Season[] | null`: null restores automatic conservative Christmas inference; [] explicitly means year-round.
 - PATCH /api/preferences accepts complete `{genreMoods:[{genre,moods}], weatherMoods:{rain,cold,warm}}`. Persistent per demo/live database. First-run defaults include 13 genre rules and 91 style rules; weather defaults stay empty. Explicit record tags override style rules, which override genre rules.

@@ -6,8 +6,16 @@ import type {
   WeatherState,
 } from "./types.ts";
 import { DEFAULT_SIDE_TIMER_SETTINGS } from "./sideTimer.ts";
-import { DEFAULT_GENRE_MOODS, DEFAULT_STYLE_MOODS } from "./moodDefaults.ts";
-export { DEFAULT_GENRE_MOODS, DEFAULT_STYLE_MOODS } from "./moodDefaults.ts";
+import {
+  DEFAULT_GENRE_MOODS,
+  DEFAULT_STYLE_MOODS,
+  DEFAULT_WEATHER_MOODS,
+} from "./moodDefaults.ts";
+export {
+  DEFAULT_GENRE_MOODS,
+  DEFAULT_STYLE_MOODS,
+  DEFAULT_WEATHER_MOODS,
+} from "./moodDefaults.ts";
 export const MOODS: Mood[] = [
   "alles",
   "rust",
@@ -15,7 +23,17 @@ export const MOODS: Mood[] = [
   "energie",
   "avontuur",
   "nostalgie",
+  "weemoed",
 ];
+export const MOOD_LABELS: Record<Mood, string> = {
+  alles: "verras me",
+  rust: "rustig",
+  warm: "knus",
+  energie: "energiek",
+  avontuur: "avontuurlijk",
+  nostalgie: "nostalgisch",
+  weemoed: "mijmerend",
+};
 export const SEASONS: Season[] = [
   "lente",
   "zomer",
@@ -24,10 +42,14 @@ export const SEASONS: Season[] = [
   "kerst",
 ];
 export const DEFAULT_WEATHER_THRESHOLDS = { coldBelow: 10, warmFrom: 22 };
+// Precipitation at or below this temperature counts as snow instead of rain.
+// A station gauge has no snow sensor, so this is an estimate.
+export const SNOW_MAX_TEMPERATURE = 1;
+export const WEATHER_WEIGHT = 1.6;
 export const DEFAULT_PREFERENCES: SelectionPreferences = {
   genreMoods: DEFAULT_GENRE_MOODS,
   styleMoods: DEFAULT_STYLE_MOODS,
-  weatherMoods: { rain: [], cold: [], warm: [] },
+  weatherMoods: DEFAULT_WEATHER_MOODS,
   weatherThresholds: DEFAULT_WEATHER_THRESHOLDS,
   sideTimer: DEFAULT_SIDE_TIMER_SETTINGS,
 };
@@ -109,51 +131,66 @@ export function selectionFactors(
       ? prefs.genreMoods.filter((rule) => matches(record.genres, rule.genre))
       : [];
   // A matching empty style override intentionally prevents genre fallback.
+  // A mood counts when at least half of the matched rules carry it, so one
+  // side style does not give a record every mood of its other styles.
+  const rules = styleRules.length ? styleRules : genreRules;
   const effective = record.tags.length
     ? record.tags
-    : (styleRules.length ? styleRules : genreRules).flatMap(
-        (rule) => rule.moods,
+    : MOODS.filter(
+        (m) =>
+          rules.filter((rule) => rule.moods.includes(m)).length * 2 >=
+            rules.length && rules.length > 0,
       );
-  if (mood !== "alles" && effective.includes(mood)) {
+  const matchesMood = mood !== "alles" && effective.includes(mood);
+  if (matchesMood) {
     weight *= record.tags.length ? 2 : 1.4;
-    const label = mood === "warm" ? "knus" : mood;
+    const label = MOOD_LABELS[mood];
     reasons.push(
       record.tags.length
-        ? `Jouw sfeerlabel ‘${label}’ geeft extra gewicht.`
-        : `Jouw ${styleRules.length ? "stijl" : "genre"}-stemmingskoppeling ‘${label}’ geeft extra gewicht.`,
+        ? `Past bij ‘${label}’ door jouw sfeerlabel.`
+        : `Past bij ‘${label}’ door jouw ${styleRules.length ? "stijl" : "genre"}-stemmingskoppeling.`,
     );
   }
-  if (
-    options.useWeather &&
-    weather.status === "fresh" &&
-    weather.observedAt &&
-    now - Date.parse(weather.observedAt) <= 30 * 60000 &&
-    now - Date.parse(weather.observedAt) >= -5 * 60000
-  ) {
-    const thresholds = prefs.weatherThresholds ?? DEFAULT_WEATHER_THRESHOLDS;
-    const conditions: Array<"rain" | "cold" | "warm"> = [];
-    if (weather.rainRate !== null && weather.rainRate > 0)
-      conditions.push("rain");
-    if (
-      weather.temperature !== null &&
-      weather.temperature < thresholds.coldBelow
-    )
-      conditions.push("cold");
-    if (
-      weather.temperature !== null &&
-      weather.temperature >= thresholds.warmFrom
-    )
-      conditions.push("warm");
-    if (
-      conditions.some((c) =>
-        prefs.weatherMoods[c].some((m) => effective.includes(m)),
-      )
-    ) {
-      weight *= 1.25;
-      reasons.push(
-        "Een verse stationsmeting past bij jouw eigen weer-stemmingskoppeling; klein extra gewicht (1,25×).",
-      );
-    }
+  const conditions = options.useWeather
+    ? weatherConditions(prefs, weather, now)
+    : [];
+  const weatherMoods = conditions.flatMap(
+    (condition) => prefs.weatherMoods[condition] ?? [],
+  );
+  if (weatherMoods.some((m) => effective.includes(m))) {
+    weight *= WEATHER_WEIGHT;
+    reasons.push(
+      `Een verse stationsmeting (${conditions.map((c) => WEATHER_LABELS[c]).join(", ")}) past bij jouw weer-stemmingskoppeling; telt ${WEATHER_WEIGHT.toLocaleString("nl-NL")}× mee.`,
+    );
   }
-  return { weight, blocked, reasons };
+  return { weight, blocked, reasons, matchesMood };
+}
+const WEATHER_LABELS: Record<WeatherCondition, string> = {
+  rain: "regen",
+  snow: "sneeuw",
+  cold: "kou",
+  warm: "warmte",
+};
+export type WeatherCondition = "rain" | "snow" | "cold" | "warm";
+// Conditions from a fresh station reading; snow replaces rain when it freezes.
+export function weatherConditions(
+  prefs: SelectionPreferences,
+  weather: WeatherState,
+  now: number,
+): WeatherCondition[] {
+  if (
+    weather.status !== "fresh" ||
+    !weather.observedAt ||
+    now - Date.parse(weather.observedAt) > 30 * 60000 ||
+    now - Date.parse(weather.observedAt) < -5 * 60000
+  )
+    return [];
+  const thresholds = prefs.weatherThresholds ?? DEFAULT_WEATHER_THRESHOLDS;
+  const conditions: WeatherCondition[] = [];
+  const t = weather.temperature;
+  if (weather.rainRate !== null && weather.rainRate > 0)
+    conditions.push(t !== null && t <= SNOW_MAX_TEMPERATURE ? "snow" : "rain");
+  if (t !== null && t < thresholds.coldBelow) conditions.push("cold");
+  if (t !== null && t >= thresholds.warmFrom) conditions.push("warm");
+  return conditions;
 }

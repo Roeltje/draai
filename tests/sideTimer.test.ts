@@ -8,7 +8,10 @@ import {
   timerProgress,
   DEFAULT_SIDE_TIMER_SETTINGS,
 } from "../shared/sideTimer.ts";
-import { DEFAULT_PREFERENCES } from "../shared/selection.ts";
+import {
+  DEFAULT_PREFERENCES,
+  DEFAULT_WEATHER_MOODS,
+} from "../shared/selection.ts";
 import { demoRecords } from "../server/demo.ts";
 import { Service } from "../server/service.ts";
 import { Store } from "../server/store.ts";
@@ -447,6 +450,10 @@ test("preference migration, old-client PATCHes and timer API validate without re
   try {
     assert.deepEqual((await app.inject("/api/state")).json().preferences, {
       ...oldPreferences,
+      weatherMoods: {
+        ...oldPreferences.weatherMoods,
+        snow: DEFAULT_WEATHER_MOODS.snow,
+      },
       sideTimer: DEFAULT_SIDE_TIMER_SETTINGS,
     });
     const patch = (sideTimer: unknown) =>

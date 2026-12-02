@@ -1,4 +1,4 @@
-import type { SelectionPreferences } from "./types.ts";
+import type { Mood, SelectionPreferences } from "./types.ts";
 import { ADDED_STYLE_MOODS } from "./moodDefaultsAdded.ts";
 
 // Adapted from docs/voorstellen/draai-mapping.concept.json: existing moods at >= 0.5.
@@ -428,8 +428,9 @@ export const CONCEPT_STYLE_MOODS: NonNullable<
 ];
 
 // Version 2 fills the remaining Discogs genres and styles, so nearly every
-// record starts with a mood. Upgrades add these only where nothing is saved.
-export const MOOD_DEFAULTS_VERSION = 2;
+// record starts with a mood. Version 3 adds the wistful mood ("weemoed"),
+// retunes a few broad styles and adds default weather moods. Upgrades never overwrite rules the user changed.
+export const MOOD_DEFAULTS_VERSION = 3;
 export const ADDED_GENRE_MOODS: SelectionPreferences["genreMoods"] = [
   {
     genre: "Brass & Military",
@@ -441,17 +442,102 @@ export const ADDED_GENRE_MOODS: SelectionPreferences["genreMoods"] = [
   },
 ];
 export { ADDED_STYLE_MOODS };
-export const DEFAULT_GENRE_MOODS = [
-  ...CONCEPT_GENRE_MOODS,
-  ...ADDED_GENRE_MOODS,
-];
-export const DEFAULT_STYLE_MOODS = [
-  ...CONCEPT_STYLE_MOODS,
-  ...ADDED_STYLE_MOODS,
-];
+const V2_GENRE_MOODS = [...CONCEPT_GENRE_MOODS, ...ADDED_GENRE_MOODS];
+const V2_STYLE_MOODS = [...CONCEPT_STYLE_MOODS, ...ADDED_STYLE_MOODS];
 
 const ruleKey = (name: string) =>
   name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+// Melancholic concept weights >= 0.5, plus styles that had no fitting mood.
+export const WEEMOED_GENRES = ["Blues"];
+export const WEEMOED_STYLES = [
+  // Concept
+  "Trip Hop",
+  "Post Rock",
+  "Shoegaze",
+  "Dream Pop",
+  "Doom Metal",
+  "Post-Punk",
+  "Goth Rock",
+  "Lo-Fi",
+  "Folk",
+  "Celtic",
+  "Chanson",
+  "Romantic",
+  "Neo-Classical",
+  "Opera",
+  // Blues styles override the Blues genre, so they need it too
+  "Blues",
+  "Country Blues",
+  "Delta Blues",
+  "Piano Blues",
+  // Added
+  "Sadcore",
+  "Slowcore",
+  "Emo",
+  "Darkwave",
+  "Coldwave",
+  "Ethereal",
+  "Dark Ambient",
+  "Gothic Metal",
+  "Post-Metal",
+  "Depressive Black Metal",
+  "Fado",
+  "Morna",
+  "Rebetiko",
+  "Tango",
+  "Enka",
+  "Torch Song",
+  "Bolero",
+  "Neofolk",
+  "Modern Classical",
+  "Impressionist",
+  "Chamber Pop",
+];
+const withWeemoed = <T extends { moods: Mood[] }>(
+  rules: T[],
+  names: string[],
+  name: (rule: T) => string,
+): T[] => {
+  const wanted = new Set(names.map(ruleKey));
+  return rules.map((rule) =>
+    wanted.has(ruleKey(name(rule)))
+      ? { ...rule, moods: [...rule.moods, "weemoed"] }
+      : rule,
+  );
+};
+export const DEFAULT_GENRE_MOODS = withWeemoed(
+  V2_GENRE_MOODS,
+  WEEMOED_GENRES,
+  (rule) => rule.genre,
+);
+// Common rock and pop styles made nearly every record "energie".
+export const RETUNED_STYLE_MOODS: Record<string, Mood[]> = {
+  "Pop Rock": ["nostalgie"],
+  "Classic Rock": ["nostalgie"],
+  "Synth-pop": ["nostalgie"],
+};
+const retuned = new Map(
+  Object.entries(RETUNED_STYLE_MOODS).map(([name, moods]) => [
+    ruleKey(name),
+    moods,
+  ]),
+);
+export const DEFAULT_STYLE_MOODS = withWeemoed(
+  V2_STYLE_MOODS,
+  WEEMOED_STYLES,
+  (rule) => rule.style,
+).map((rule) =>
+  retuned.has(ruleKey(rule.style))
+    ? { ...rule, moods: [...retuned.get(ruleKey(rule.style))!] }
+    : rule,
+);
+export const DEFAULT_WEATHER_MOODS: SelectionPreferences["weatherMoods"] = {
+  rain: ["weemoed", "rust"],
+  snow: ["rust", "warm"],
+  cold: ["warm", "weemoed"],
+  warm: ["energie", "avontuur"],
+};
+
 const withMissing = <T>(saved: T[], added: T[], name: (rule: T) => string) => {
   // A deliberately emptied list stays empty.
   if (!saved.length) return saved;
@@ -463,24 +549,73 @@ const withMissing = <T>(saved: T[], added: T[], name: (rule: T) => string) => {
     ),
   ];
 };
-// Adds rules introduced after `fromVersion` without touching saved rules.
+const sameMoods = (a: Mood[], b: Mood[]) =>
+  a.length === b.length && a.every((mood) => b.includes(mood));
+// Moves rules still equal to their old default to the new default.
+const upgradeUntouched = <T extends { moods: Mood[] }>(
+  saved: T[],
+  previous: T[],
+  next: T[],
+  name: (rule: T) => string,
+) => {
+  const before = new Map(previous.map((rule) => [ruleKey(name(rule)), rule]));
+  const after = new Map(next.map((rule) => [ruleKey(name(rule)), rule]));
+  return saved.map((rule) => {
+    const key = ruleKey(name(rule));
+    const old = before.get(key);
+    const updated = after.get(key);
+    return old && updated && sameMoods(rule.moods, old.moods)
+      ? { ...rule, moods: structuredClone(updated.moods) }
+      : rule;
+  });
+};
+// Adds rules introduced after `fromVersion` without touching changed rules.
 // Concept rules a user removed earlier stay removed.
 export function addMissingMoodDefaults(
   preferences: SelectionPreferences,
   fromVersion: number,
 ): SelectionPreferences {
-  if (fromVersion >= 2) return preferences;
-  return {
-    ...preferences,
-    genreMoods: withMissing(
-      preferences.genreMoods,
-      ADDED_GENRE_MOODS,
-      (rule) => rule.genre,
-    ),
-    styleMoods: withMissing(
-      preferences.styleMoods ?? [],
-      ADDED_STYLE_MOODS,
-      (rule) => rule.style,
-    ),
-  };
+  let result = preferences;
+  if (fromVersion < 2)
+    result = {
+      ...result,
+      genreMoods: withMissing(
+        result.genreMoods,
+        ADDED_GENRE_MOODS,
+        (rule) => rule.genre,
+      ),
+      styleMoods: withMissing(
+        result.styleMoods ?? [],
+        ADDED_STYLE_MOODS,
+        (rule) => rule.style,
+      ),
+    };
+  if (fromVersion < 3) {
+    const weather = result.weatherMoods;
+    const unset =
+      !weather.rain.length && !weather.cold.length && !weather.warm.length;
+    result = {
+      ...result,
+      genreMoods: upgradeUntouched(
+        result.genreMoods,
+        V2_GENRE_MOODS,
+        DEFAULT_GENRE_MOODS,
+        (rule) => rule.genre,
+      ),
+      styleMoods: upgradeUntouched(
+        result.styleMoods ?? [],
+        V2_STYLE_MOODS,
+        DEFAULT_STYLE_MOODS,
+        (rule) => rule.style,
+      ),
+      // Fill weather only when nothing was chosen; snow is new for everyone.
+      weatherMoods: unset
+        ? structuredClone(DEFAULT_WEATHER_MOODS)
+        : {
+            ...weather,
+            snow: weather.snow ?? structuredClone(DEFAULT_WEATHER_MOODS.snow),
+          },
+    };
+  }
+  return result;
 }

@@ -55,6 +55,7 @@ const moods: { id: Mood; label: string; hint: string }[] = [
   { id: "energie", label: "Energiek", hint: "Een beetje vaart" },
   { id: "avontuur", label: "Avontuurlijk", hint: "Buiten de lijntjes" },
   { id: "nostalgie", label: "Nostalgisch", hint: "Even terug in de tijd" },
+  { id: "weemoed", label: "Mijmerend", hint: "Voor een grijze dag" },
 ];
 const stamp = (v: string | null) =>
   v
@@ -735,7 +736,7 @@ function App() {
                           {i === 0 ? (
                             <BrandStar />
                           ) : (
-                            ["", "◒", "☀", "ϟ", "↗", "↶"][i]
+                            ["", "◒", "☀", "ϟ", "↗", "↶", "☁\uFE0E"][i]
                           )}
                         </span>
                         {m.label}

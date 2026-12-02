@@ -1,5 +1,5 @@
 export type Mood =
-  "alles" | "rust" | "warm" | "energie" | "avontuur" | "nostalgie";
+  "alles" | "rust" | "warm" | "energie" | "avontuur" | "nostalgie" | "weemoed";
 export type Season = "lente" | "zomer" | "herfst" | "winter" | "kerst";
 export interface TimerTarget {
   id: string;
@@ -21,7 +21,8 @@ export interface SideTimerState {
 export interface SelectionPreferences {
   genreMoods: Array<{ genre: string; moods: Mood[] }>;
   styleMoods?: Array<{ style: string; moods: Mood[] }>;
-  weatherMoods: { rain: Mood[]; cold: Mood[]; warm: Mood[] };
+  // `snow` is optional for preferences saved before snow existed.
+  weatherMoods: { rain: Mood[]; cold: Mood[]; warm: Mood[]; snow?: Mood[] };
   weatherThresholds?: { coldBelow: number; warmFrom: number };
   sideTimer?: { enabled: boolean; graceMinutes: number };
 }

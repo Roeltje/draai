@@ -102,8 +102,11 @@ function validatePreferences(
     !weather ||
     typeof weather !== "object" ||
     Array.isArray(weather) ||
-    Object.keys(weather).some((k) => !["rain", "cold", "warm"].includes(k)) ||
-    !["rain", "cold", "warm"].every((k) => validMoods(weather[k]))
+    Object.keys(weather).some(
+      (k) => !["rain", "snow", "cold", "warm"].includes(k),
+    ) ||
+    !["rain", "cold", "warm"].every((k) => validMoods(weather[k])) ||
+    (weather.snow !== undefined && !validMoods(weather.snow))
   )
     throw new AppError(400, "Ongeldige stijl-, genre- of weervoorkeuren.");
   const normalized = {

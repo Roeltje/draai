@@ -4,9 +4,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  WEATHER_WEIGHT,
   recordSeasons,
   seasonToday,
   selectionFactors,
+  weatherConditions,
   DEFAULT_PREFERENCES,
 } from "../shared/selection.ts";
 import { demoRecords } from "../server/demo.ts";
@@ -80,7 +82,7 @@ test("personal season labels lower out-of-season weight and can be switched off"
 test("manual moods override genre moods and only fresh weather contributes a bounded personal weight", () => {
   const r = { ...record(), tags: [], genres: ["rock"] };
   const fresh = selectionFactors(r, "nostalgie", prefs, weather, now, options);
-  assert.equal(fresh.weight, 1.4 * 1.25);
+  assert.equal(fresh.weight, 1.4 * WEATHER_WEIGHT);
   assert.match(fresh.reasons.join(" "), /genre-stemmingskoppeling/);
   // Rain + cold together still contribute only one small weather weight.
   assert.equal(
@@ -143,7 +145,7 @@ test("manual moods override genre moods and only fresh weather contributes a bou
       now,
       options,
     ).weight,
-    2 * 1.25,
+    2 * WEATHER_WEIGHT,
   );
   assert.equal(
     selectionFactors(r, "nostalgie", prefs, weather, now, {
@@ -270,4 +272,106 @@ test("preferences and nostalgia persist; API rejects malformed mappings and supp
     await app.close();
     rmSync(c.dataDir, { recursive: true, force: true });
   }
+});
+
+test("a chosen mood only draws from matching records and says so when nothing matches", async () => {
+  const c = config();
+  try {
+    for (const random of [0, 0.5, 0.99]) {
+      const service = new Service(c, { now: () => now, random: () => random });
+      try {
+        service.select("rust");
+        const chosen = service.state().selection!;
+        assert.ok(chosen.record.tags.includes("rust"), chosen.record.title);
+        assert.match(chosen.reasons.join(" "), /Past bij ‘rustig’/);
+        // No demo record is wistful, so the whole collection stays in.
+        service.select("weemoed");
+        assert.match(
+          service.state().selection!.reasons.join(" "),
+          /Geen beschikbare plaat past bij ‘mijmerend’/,
+        );
+      } finally {
+        await service.close();
+      }
+    }
+  } finally {
+    rmSync(c.dataDir, { recursive: true, force: true });
+  }
+});
+
+test("precipitation at or below 1 °C counts as snow instead of rain", () => {
+  const snowy: SelectionPreferences = {
+    genreMoods: [],
+    weatherMoods: { rain: [], cold: [], warm: [], snow: ["warm"] },
+  };
+  const at = (temperature: number | null, rainRate = 1) =>
+    weatherConditions(snowy, { ...weather, temperature, rainRate }, now);
+  assert.deepEqual(at(1), ["snow", "cold"]);
+  assert.deepEqual(at(1.1), ["rain", "cold"]);
+  assert.deepEqual(at(-3, 0), ["cold"]);
+  assert.deepEqual(at(null), ["rain"]);
+  const r = { ...record(), tags: ["warm" as const] };
+  assert.equal(
+    selectionFactors(
+      r,
+      "alles",
+      snowy,
+      { ...weather, temperature: 0 },
+      now,
+      options,
+    ).weight,
+    WEATHER_WEIGHT,
+  );
+  assert.equal(
+    selectionFactors(r, "alles", snowy, weather, now, options).weight,
+    1,
+  );
+  // Preferences saved before snow existed simply skip it.
+  const { snow: _, ...older } = snowy.weatherMoods;
+  assert.equal(
+    selectionFactors(
+      r,
+      "alles",
+      { ...snowy, weatherMoods: older },
+      { ...weather, temperature: 0 },
+      now,
+      options,
+    ).weight,
+    1,
+  );
+});
+
+test("a style mood counts only when at least half of the matched styles carry it", () => {
+  const r = {
+    ...record(),
+    tags: [],
+    genres: ["Electronic"],
+    styles: ["Downtempo", "Synth-pop", "Dream Pop"],
+  };
+  const p: SelectionPreferences = {
+    genreMoods: [{ genre: "Electronic", moods: ["energie"] }],
+    styleMoods: [
+      { style: "Downtempo", moods: ["rust"] },
+      { style: "Synth-pop", moods: ["nostalgie", "energie"] },
+      { style: "Dream Pop", moods: ["rust", "weemoed"] },
+    ],
+    weatherMoods: { rain: [], cold: [], warm: [] },
+  };
+  const matches = (mood: "rust" | "energie" | "weemoed") =>
+    selectionFactors(r, mood, p, weather, now, options).matchesMood;
+  assert.equal(matches("rust"), true);
+  assert.equal(matches("energie"), false);
+  assert.equal(matches("weemoed"), false);
+  // Exactly half is enough.
+  assert.equal(
+    selectionFactors(
+      { ...r, styles: ["Downtempo", "Dream Pop"] },
+      "weemoed",
+      p,
+      weather,
+      now,
+      options,
+    ).matchesMood,
+    true,
+  );
 });
