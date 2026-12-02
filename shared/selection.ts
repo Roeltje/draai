@@ -131,10 +131,15 @@ export function selectionFactors(
       ? prefs.genreMoods.filter((rule) => matches(record.genres, rule.genre))
       : [];
   // A matching empty style override intentionally prevents genre fallback.
+  // A mood counts when at least half of the matched rules carry it, so one
+  // side style does not give a record every mood of its other styles.
+  const rules = styleRules.length ? styleRules : genreRules;
   const effective = record.tags.length
     ? record.tags
-    : (styleRules.length ? styleRules : genreRules).flatMap(
-        (rule) => rule.moods,
+    : MOODS.filter(
+        (m) =>
+          rules.filter((rule) => rule.moods.includes(m)).length * 2 >=
+            rules.length && rules.length > 0,
       );
   const matchesMood = mood !== "alles" && effective.includes(mood);
   if (matchesMood) {

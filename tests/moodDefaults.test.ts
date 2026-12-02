@@ -9,6 +9,7 @@ import {
   DEFAULT_STYLE_MOODS,
   DEFAULT_WEATHER_MOODS,
   MOOD_DEFAULTS_VERSION,
+  RETUNED_STYLE_MOODS,
   WEEMOED_GENRES,
   WEEMOED_STYLES,
 } from "../shared/moodDefaults.ts";
@@ -231,11 +232,20 @@ test("wistful defaults use real rule names and reach untouched version 2 rules o
         ?.moods.includes("weemoed"),
       name,
     );
+  assert.equal(styles.get("acoustic")!.moods.includes("weemoed"), false);
+  for (const [name, moods] of Object.entries(RETUNED_STYLE_MOODS))
+    assert.deepEqual(styles.get(key(name))!.moods, moods);
   const withoutWeemoed = <T extends { moods: string[] }>(rules: T[]) =>
     rules.map((r) => ({ ...r, moods: r.moods.filter((m) => m !== "weemoed") }));
-  const v2Styles = withoutWeemoed(DEFAULT_STYLE_MOODS) as NonNullable<
-    SelectionPreferences["styleMoods"]
-  >;
+  const v2Styles = (
+    withoutWeemoed(DEFAULT_STYLE_MOODS) as NonNullable<
+      SelectionPreferences["styleMoods"]
+    >
+  ).map((r) =>
+    key(r.style) === "pop rock"
+      ? { ...r, moods: ["nostalgie" as const, "energie" as const] }
+      : r,
+  );
   const changed = v2Styles.find((r) => key(r.style) === "sadcore")!;
   const saved: SelectionPreferences = {
     genreMoods: withoutWeemoed(
@@ -257,6 +267,7 @@ test("wistful defaults use real rule names and reach untouched version 2 rules o
     const upgraded = new Map(prefs.styleMoods!.map((r) => [key(r.style), r]));
     assert.deepEqual(upgraded.get("sadcore")!.moods, ["energie"]);
     assert.deepEqual(upgraded.get("slowcore")!.moods, ["rust", "weemoed"]);
+    assert.deepEqual(upgraded.get("pop rock")!.moods, ["nostalgie"]);
     assert.deepEqual(prefs.styleMoods!.length, saved.styleMoods!.length);
     assert.ok(
       prefs.genreMoods

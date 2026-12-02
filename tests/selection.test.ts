@@ -340,3 +340,38 @@ test("precipitation at or below 1 °C counts as snow instead of rain", () => {
     1,
   );
 });
+
+test("a style mood counts only when at least half of the matched styles carry it", () => {
+  const r = {
+    ...record(),
+    tags: [],
+    genres: ["Electronic"],
+    styles: ["Downtempo", "Synth-pop", "Dream Pop"],
+  };
+  const p: SelectionPreferences = {
+    genreMoods: [{ genre: "Electronic", moods: ["energie"] }],
+    styleMoods: [
+      { style: "Downtempo", moods: ["rust"] },
+      { style: "Synth-pop", moods: ["nostalgie", "energie"] },
+      { style: "Dream Pop", moods: ["rust", "weemoed"] },
+    ],
+    weatherMoods: { rain: [], cold: [], warm: [] },
+  };
+  const matches = (mood: "rust" | "energie" | "weemoed") =>
+    selectionFactors(r, mood, p, weather, now, options).matchesMood;
+  assert.equal(matches("rust"), true);
+  assert.equal(matches("energie"), false);
+  assert.equal(matches("weemoed"), false);
+  // Exactly half is enough.
+  assert.equal(
+    selectionFactors(
+      { ...r, styles: ["Downtempo", "Dream Pop"] },
+      "weemoed",
+      p,
+      weather,
+      now,
+      options,
+    ).matchesMood,
+    true,
+  );
+});

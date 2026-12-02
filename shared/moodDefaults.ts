@@ -428,8 +428,8 @@ export const CONCEPT_STYLE_MOODS: NonNullable<
 ];
 
 // Version 2 fills the remaining Discogs genres and styles, so nearly every
-// record starts with a mood. Version 3 adds the wistful mood ("weemoed") and
-// default weather moods. Upgrades never overwrite rules the user changed.
+// record starts with a mood. Version 3 adds the wistful mood ("weemoed"),
+// retunes a few broad styles and adds default weather moods. Upgrades never overwrite rules the user changed.
 export const MOOD_DEFAULTS_VERSION = 3;
 export const ADDED_GENRE_MOODS: SelectionPreferences["genreMoods"] = [
   {
@@ -458,12 +458,10 @@ export const WEEMOED_STYLES = [
   "Doom Metal",
   "Post-Punk",
   "Goth Rock",
-  "Grunge",
   "Lo-Fi",
   "Folk",
   "Celtic",
   "Chanson",
-  "Ballad",
   "Romantic",
   "Neo-Classical",
   "Opera",
@@ -494,7 +492,6 @@ export const WEEMOED_STYLES = [
   "Modern Classical",
   "Impressionist",
   "Chamber Pop",
-  "Acoustic",
 ];
 const withWeemoed = <T extends { moods: Mood[] }>(
   rules: T[],
@@ -513,10 +510,26 @@ export const DEFAULT_GENRE_MOODS = withWeemoed(
   WEEMOED_GENRES,
   (rule) => rule.genre,
 );
+// Common rock and pop styles made nearly every record "energie".
+export const RETUNED_STYLE_MOODS: Record<string, Mood[]> = {
+  "Pop Rock": ["nostalgie"],
+  "Classic Rock": ["nostalgie"],
+  "Synth-pop": ["nostalgie"],
+};
+const retuned = new Map(
+  Object.entries(RETUNED_STYLE_MOODS).map(([name, moods]) => [
+    ruleKey(name),
+    moods,
+  ]),
+);
 export const DEFAULT_STYLE_MOODS = withWeemoed(
   V2_STYLE_MOODS,
   WEEMOED_STYLES,
   (rule) => rule.style,
+).map((rule) =>
+  retuned.has(ruleKey(rule.style))
+    ? { ...rule, moods: [...retuned.get(ruleKey(rule.style))!] }
+    : rule,
 );
 export const DEFAULT_WEATHER_MOODS: SelectionPreferences["weatherMoods"] = {
   rain: ["weemoed", "rust"],

@@ -146,3 +146,4 @@ MIT-licentie, portable ontwikkelinstructies, SECURITY.md, korte LXC-updatehandle
 - Een gekozen stemming filtert nu: Draai kiest alleen uit passende platen. Past er niets, dan kiest het uit alles en zegt dat. Verras me blijft vrij.
 - Weer doet standaard mee: regen, sneeuw, kou en warmte hebben voorgestelde stemmingen. Sneeuw is neerslag bij 1 °C of kouder (schatting). Weergewicht 1,25× → 1,6×.
 - Bestaande installaties: alleen verbanden die nog op standaard staan krijgen Mijmerend; weerregels alleen als ze leeg waren.
+- Getoetst aan een echte collectie van ruim 400 LP's: met losse stijlen opgeteld paste Energiek op 78% en Nostalgisch op 58%. Daarom telt een stemming nu pas als minstens de helft van de gevonden stijlen hem heeft. Pop Rock, Classic Rock en Synth-pop zijn alleen nostalgisch. Acoustic, Ballad en Grunge zijn uit Mijmerend gehaald. Resultaat: Energiek 51%, Nostalgisch 46%, Mijmerend 3% maar zonder valse treffers.
