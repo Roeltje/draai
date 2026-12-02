@@ -6,7 +6,11 @@ import { join } from "node:path";
 import {
   ADDED_STYLE_MOODS,
   CONCEPT_STYLE_MOODS,
+  DEFAULT_STYLE_MOODS,
+  DEFAULT_WEATHER_MOODS,
   MOOD_DEFAULTS_VERSION,
+  WEEMOED_GENRES,
+  WEEMOED_STYLES,
 } from "../shared/moodDefaults.ts";
 import {
   DEFAULT_PREFERENCES,
@@ -178,15 +182,25 @@ test("version upgrade adds only new defaults and keeps changed, disabled and rem
     assert.equal(styles.has(key(removed.style)), false);
     assert.deepEqual(styles.get(key(disabledAdded.style))!.moods, []);
     assert.deepEqual(styles.get("eigen stijl")!.moods, ["warm"]);
+    // Untouched rules move to the newest default; order stays the same.
     assert.deepEqual(
-      prefs.styleMoods!.slice(0, saved.styleMoods!.length),
-      saved.styleMoods,
+      prefs.styleMoods!.slice(0, saved.styleMoods!.length).map((r) => r.style),
+      saved.styleMoods!.map((r) => r.style),
     );
+    const latest = new Map(DEFAULT_STYLE_MOODS.map((r) => [key(r.style), r]));
+    for (const rule of CONCEPT_STYLE_MOODS.slice(2))
+      assert.deepEqual(
+        styles.get(key(rule.style))!.moods,
+        latest.get(key(rule.style))!.moods,
+      );
     for (const rule of ADDED_STYLE_MOODS)
       assert.ok(styles.has(key(rule.style)), rule.style);
     assert.deepEqual(prefs.genreMoods[0], { genre: "rock", moods: ["rust"] });
     assert.ok(prefs.genreMoods.some((r) => r.genre === "Brass & Military"));
-    assert.deepEqual(prefs.weatherMoods, saved.weatherMoods);
+    assert.deepEqual(prefs.weatherMoods, {
+      ...saved.weatherMoods,
+      snow: DEFAULT_WEATHER_MOODS.snow,
+    });
     assert.equal(
       service.store.get("moodDefaultsVersion", 0),
       MOOD_DEFAULTS_VERSION,
@@ -200,6 +214,56 @@ test("version upgrade adds only new defaults and keeps changed, disabled and rem
     await service.close();
     service = new Service(c);
     assert.deepEqual(service.preferences().styleMoods, trimmed);
+  } finally {
+    await service.close();
+    rmSync(c.dataDir, { recursive: true, force: true });
+  }
+});
+
+test("wistful defaults use real rule names and reach untouched version 2 rules only", async () => {
+  const styles = new Map(DEFAULT_STYLE_MOODS.map((r) => [key(r.style), r]));
+  for (const name of WEEMOED_STYLES)
+    assert.ok(styles.get(key(name))?.moods.includes("weemoed"), name);
+  for (const name of WEEMOED_GENRES)
+    assert.ok(
+      DEFAULT_PREFERENCES.genreMoods
+        .find((r) => key(r.genre) === key(name))
+        ?.moods.includes("weemoed"),
+      name,
+    );
+  const withoutWeemoed = <T extends { moods: string[] }>(rules: T[]) =>
+    rules.map((r) => ({ ...r, moods: r.moods.filter((m) => m !== "weemoed") }));
+  const v2Styles = withoutWeemoed(DEFAULT_STYLE_MOODS) as NonNullable<
+    SelectionPreferences["styleMoods"]
+  >;
+  const changed = v2Styles.find((r) => key(r.style) === "sadcore")!;
+  const saved: SelectionPreferences = {
+    genreMoods: withoutWeemoed(
+      DEFAULT_PREFERENCES.genreMoods,
+    ) as SelectionPreferences["genreMoods"],
+    styleMoods: v2Styles.map((r) =>
+      r === changed ? { ...r, moods: ["energie"] } : r,
+    ),
+    weatherMoods: { rain: [], cold: [], warm: [] },
+  };
+  const c = config();
+  const store = new Store(join(c.dataDir, "demo.sqlite"));
+  store.set("preferences", saved);
+  store.set("moodDefaultsVersion", 2);
+  store.close();
+  const service = new Service(c);
+  try {
+    const prefs = service.preferences();
+    const upgraded = new Map(prefs.styleMoods!.map((r) => [key(r.style), r]));
+    assert.deepEqual(upgraded.get("sadcore")!.moods, ["energie"]);
+    assert.deepEqual(upgraded.get("slowcore")!.moods, ["rust", "weemoed"]);
+    assert.deepEqual(prefs.styleMoods!.length, saved.styleMoods!.length);
+    assert.ok(
+      prefs.genreMoods
+        .find((r) => r.genre === "Blues")!
+        .moods.includes("weemoed"),
+    );
+    assert.deepEqual(prefs.weatherMoods, DEFAULT_WEATHER_MOODS);
   } finally {
     await service.close();
     rmSync(c.dataDir, { recursive: true, force: true });

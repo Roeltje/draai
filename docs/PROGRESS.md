@@ -140,3 +140,9 @@ MIT-licentie, portable ontwikkelinstructies, SECURITY.md, korte LXC-updatehandle
 - `.github/workflows/release.yml`: een tag `vX.Y.Z` (moet gelijk zijn aan `package.json`) bouwt het image voor amd64 en arm64, publiceert het als `ghcr.io/roeltje/draai:{X.Y.Z, X.Y, latest}` en maakt een GitHub-release met gegenereerde notities. Bouwstap draait native (`$BUILDPLATFORM`), alleen prod-deps per architectuur.
 - `compose.yaml` gebruikt nu het gepubliceerde image (`DRAAI_VERSION` zet een versie vast); `compose.build.yaml` voor zelf bouwen. CI bouwt via die override.
 - Docs: installeren zonder clone, bijwerken met `docker compose pull`, releaseprocedure. YAML gevalideerd; workflow en multi-arch-build nog niet echt gedraaid (geen Docker lokaal). Eerste echte test is de eerste tag.
+
+## Stemming Mijmerend, stemmingsfilter en sneeuw — 2 december 2026
+- Nieuwe stemming Mijmerend (intern `weemoed`): mooi-droevig, voor een grijze dag. Standaard gekoppeld aan Blues en ruim 40 stijlen, onder meer Sadcore, Slowcore, Shoegaze, Dream Pop, Post-Punk, Darkwave, Fado, Chanson en Neo-Classical.
+- Een gekozen stemming filtert nu: Draai kiest alleen uit passende platen. Past er niets, dan kiest het uit alles en zegt dat. Verras me blijft vrij.
+- Weer doet standaard mee: regen, sneeuw, kou en warmte hebben voorgestelde stemmingen. Sneeuw is neerslag bij 1 °C of kouder (schatting). Weergewicht 1,25× → 1,6×.
+- Bestaande installaties: alleen verbanden die nog op standaard staan krijgen Mijmerend; weerregels alleen als ze leeg waren.

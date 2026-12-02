@@ -12,11 +12,11 @@ De screenshots tonen de fictieve voorbeeldcollectie; er zijn geen persoonlijke c
 
 ## Wat je ermee kunt
 
-- Platen kiezen op stemming, met instelbare verbanden voor 734 stijlen en alle 15 Discogs-genres. Je eigen plaatlabels gaan vóór stijlverbanden, stijlen vóór genres.
+- Platen kiezen op stemming (rustig, knus, energiek, avontuurlijk, nostalgisch of mijmerend), met instelbare verbanden voor 734 stijlen en alle 15 Discogs-genres. Je eigen plaatlabels gaan vóór stijlverbanden, stijlen vóór genres.
 - Inzicht in stijlen zonder stemmingsverband, met aantallen en direct bewerkbare regels.
 - Dagelijks wisselende hoezen om je collectie opnieuw te ontdekken.
 - Luistersessies handmatig bevestigen en bewaren, met notities en statistieken over geregistreerde sessies.
-- Optioneel gemeten weer van Weather Underground gebruiken in zelf ingestelde selectieregels, met eigen koud-/warmtegrenzen.
+- Optioneel gemeten weer van Weather Underground laten meewegen: regen, sneeuw, kou en warmte hebben voorgestelde stemmingen die je zelf aanpast, met eigen koud-/warmtegrenzen.
 - Optioneel albumverhalen en muziekkalenderinformatie tonen via exacte Discogs-ID-koppelingen met Wikidata en Wikipedia. Deze functie staat standaard uit.
 - Een optionele kanttimer met instelbare wachttijd, pauzeren en uitstellen. Standaard uit; je start een kant zelf. De herinnering verschijnt alleen in het luisterscherm, niet als achtergrondmelding.
 - Een sessie tonen op een tweede scherm via `/display` (kioskweergave).

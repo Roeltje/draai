@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  DEFAULT_WEATHER_MOODS,
+  WEATHER_WEIGHT,
   DEFAULT_PREFERENCES,
   DEFAULT_WEATHER_THRESHOLDS,
   selectionFactors,
@@ -41,10 +43,10 @@ test("weather thresholds use exclusive cold and inclusive warm boundaries, with 
     const prefs = { ...preferences, weatherThresholds: thresholds };
     const { coldBelow, warmFrom } = thresholds ?? DEFAULT_WEATHER_THRESHOLDS;
     for (const [temperature, coldWeight, warmWeight] of [
-      [coldBelow - 0.01, 1.25, 1],
+      [coldBelow - 0.01, WEATHER_WEIGHT, 1],
       [coldBelow, 1, 1],
       [warmFrom - 0.01, 1, 1],
-      [warmFrom, 1, 1.25],
+      [warmFrom, 1, WEATHER_WEIGHT],
       [null, 1, 1],
     ] as const) {
       for (const [tag, expected] of [
@@ -82,6 +84,10 @@ test("upgrade adds only missing thresholds and preserves all custom mood rules a
   try {
     assert.deepEqual(service.preferences(), {
       ...preferences,
+      weatherMoods: {
+        ...preferences.weatherMoods,
+        snow: DEFAULT_WEATHER_MOODS.snow,
+      },
       weatherThresholds: DEFAULT_WEATHER_THRESHOLDS,
       sideTimer: DEFAULT_PREFERENCES.sideTimer,
     });

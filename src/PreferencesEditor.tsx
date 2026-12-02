@@ -13,6 +13,7 @@ const labels: { id: Mood; name: string }[] = [
   { id: "energie", name: "Energiek" },
   { id: "avontuur", name: "Avontuurlijk" },
   { id: "nostalgie", name: "Nostalgisch" },
+  { id: "weemoed", name: "Mijmerend" },
 ];
 function MoodChoices({
   value,
@@ -564,9 +565,12 @@ export function PreferencesEditor({
       <details className="preference-section">
         <summary>Weer &amp; stemming</summary>
         <p className="preference-hint">
-          Geef zelf aan welke sfeer past bij regen, kou of warmte. Zonder jouw
-          verbanden krijgt het weer geen gewicht. Regen: meer dan 0 mm/uur.
-          Alleen een meting van maximaal 30 minuten oud doet mee.
+          Geef aan welke sfeer past bij regen, sneeuw, kou of warmte. Draai
+          stelt er al een paar voor; maak een rij leeg als het weer daar niet
+          mag meetellen. Neerslag telt vanaf meer dan 0 mm/uur, en als sneeuw
+          bij 1 °C of kouder. Dat is een schatting: een weerstation meet geen
+          sneeuw. Alleen een meting van maximaal 30 minuten oud doet mee; een
+          passende plaat telt dan 1,6× mee.
         </p>
         <div className="weather-thresholds">
           <label>
@@ -628,6 +632,7 @@ export function PreferencesEditor({
         {(
           [
             { id: "rain", label: "Bij regen" },
+            { id: "snow", label: "Bij sneeuw" },
             { id: "cold", label: "Bij kou" },
             { id: "warm", label: "Bij warmte" },
           ] as const
@@ -636,7 +641,7 @@ export function PreferencesEditor({
             <strong>{condition.label}</strong>
             <MoodChoices
               label={`Stemmingen ${condition.label.toLocaleLowerCase()}`}
-              value={draft.weatherMoods[condition.id]}
+              value={draft.weatherMoods[condition.id] ?? []}
               disabled={disabled}
               onChange={(moods) =>
                 change({

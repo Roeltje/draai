@@ -73,7 +73,8 @@ test("defaults adapt only existing concept moods at the threshold, excluding emp
       .filter((rule) => rule.moods.length);
     assert.deepEqual(actual, expected);
   }
-  assert.deepEqual(DEFAULT_PREFERENCES.weatherMoods, empty.weatherMoods);
+  for (const moods of Object.values(DEFAULT_PREFERENCES.weatherMoods))
+    assert.ok(moods.length);
 });
 
 test("personal labels beat matched styles, matched styles beat genre, and empty style overrides prevent fallback", () => {
@@ -96,7 +97,7 @@ test("personal labels beat matched styles, matched styles beat genre, and empty 
   assert.equal(factors("warm").weight, 1.4);
   assert.match(
     factors("warm").reasons.join(" "),
-    /stijl-stemmingskoppeling ‘knus’/,
+    /‘knus’ door jouw stijl-stemmingskoppeling/,
   );
   assert.equal(factors("energie").weight, 1);
   assert.equal(factors("warm", prefs, ["rust"]).weight, 1);
